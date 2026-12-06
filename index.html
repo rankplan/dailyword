@@ -315,6 +315,23 @@
         background: var(--accent-deep); border-color: var(--accent-deep); color: var(--surface); font-weight: 600;
       }
 
+      /* ---------- Profile: my words ---------- */
+      .field { margin-top: 14px; }
+      .field label { display: block; font-size: 0.85rem; font-weight: 600; color: var(--ink-soft); margin-bottom: 6px; }
+      .field input { width: 100%; box-sizing: border-box; min-height: 46px; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-size: 1rem; }
+      .field input:focus { outline: 2px solid var(--accent-deep); outline-offset: 1px; }
+      .save-btn { margin-top: 18px; min-height: 46px; padding: 10px 24px; border-radius: 999px; border: 1px solid var(--accent-deep); background: var(--accent-deep); color: var(--surface); font-weight: 600; font-size: 1rem; touch-action: manipulation; cursor: pointer; }
+      .mywords-note { color: var(--ink-soft); font-size: 0.88rem; margin-top: 8px; }
+      .mywords-empty { color: var(--ink-soft); font-size: 0.95rem; margin-top: 10px; }
+      .myword-row { display: flex; align-items: center; gap: 8px; margin-top: 10px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); }
+      .myword-main-btn { flex: 1; min-width: 0; background: none; border: none; text-align: left; color: var(--ink); font: inherit; padding: 2px; cursor: pointer; }
+      .myword-w { font-family: "Vollkorn", Georgia, serif; font-weight: 700; font-size: 1.18rem; display: block; }
+      .myword-g { color: var(--ink-soft); font-size: 0.9rem; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .myword-listen { flex: none; background: none; border: 1px solid var(--line); border-radius: 999px; color: var(--ink-soft); padding: 7px 12px; font-size: 0.88rem; cursor: pointer; touch-action: manipulation; }
+      .myword-del { flex: none; width: 38px; height: 38px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--ink-soft); font-size: 1.05rem; line-height: 1; cursor: pointer; touch-action: manipulation; }
+      #customBar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 22px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--ink-soft); font-size: 0.92rem; font-weight: 500; }
+      #customBar[hidden] { display: none !important; }
+
       /* ---------- Install ---------- */
       #installSection[hidden] { display: none !important; }
       .install-steps[hidden], .install-note[hidden] { display: none !important; }
@@ -488,6 +505,10 @@
             <p class="install-note" id="installNote" hidden>Open this page in Safari to install on iPhone and iPad.</p>
           </div>
         </section>
+        <div id="customBar" hidden>
+          <span>Viewing your own word</span>
+          <button class="text-btn" id="customBackBtn" type="button">Back to today's word</button>
+        </div>
         <section class="hero rise">
           <h1 class="word" id="wordText"></h1>
           <div class="pron" id="pronText"></div>
@@ -550,6 +571,17 @@
           <button class="lang-chip" type="button" data-lang="es" aria-pressed="false">🇪🇸 Español</button>
           <button class="lang-chip" type="button" data-lang="fr" aria-pressed="false">🇫🇷 Français</button>
         </nav>
+          <p class="sub" style="margin-top:36px">Add your own word</p>
+          <p class="mywords-note" id="awLangNote"></p>
+          <form id="addWordForm" autocomplete="off">
+            <div class="field"><label for="awWord">Word</label><input id="awWord" type="text" placeholder="e.g. der Welpe" /></div>
+            <div class="field"><label for="awMeaning">Meaning (in English)</label><input id="awMeaning" type="text" placeholder="e.g. the puppy" /></div>
+            <div class="field"><label for="awExample">Example sentence (optional)</label><input id="awExample" type="text" placeholder="A sentence using the word" /></div>
+            <div class="field"><label for="awExampleEn">Example in English (optional)</label><input id="awExampleEn" type="text" placeholder="Translation of the example" /></div>
+            <button class="save-btn" id="awSave" type="submit">Save word</button>
+          </form>
+          <p class="sub" style="margin-top:36px">My words</p>
+          <div id="myWordsList"></div>
         </section>
       </main>
 
@@ -598,15 +630,17 @@
       }
 
       var entry = entryForDate(today);
+      var customEntry = null;
       var $ = function (id) { return document.getElementById(id); };
 
       function setHero() {
         var dayIndex365 = (((dayNumber(today) - START_DAY) % SEQUENCE.length) + SEQUENCE.length) % SEQUENCE.length;
-        $("dateLine").textContent = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long" }).format(today) + " · Day " + (dayIndex365 + 1) + " of 365";
+        if (customEntry) { $("dateLine").textContent = "Your word · " + LANG_META[currentLang].name; }
+        else { $("dateLine").textContent = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long" }).format(today) + " · Day " + (dayIndex365 + 1) + " of 365"; }
         var wordEl = $("wordText");
         wordEl.textContent = entry.w;
         wordEl.classList.toggle("long", entry.w.length > 12);
-        $("pronText").textContent = "/" + entry.ipa + "/";
+        $("pronText").textContent = entry.ipa ? "/" + entry.ipa + "/" : "";
         $("meaningText").textContent = entry.en;
         var kindBits = [];
         kindBits.push(entry.pos);
@@ -672,6 +706,8 @@
         var body = $("examplesBody");
         body.innerHTML = "";
         var list = entry.rich ? entry.examples : [{ de: entry.ex, en: entry.exEn }, { de: entry.ex2, en: entry.ex2En }];
+        list = list.filter(function (ex) { return ex && ex.de; });
+        $("examplesSection").hidden = list.length === 0;
         list.forEach(function (ex) {
           var card = document.createElement("div"); card.className = "example-card";
           var de = document.createElement("div"); de.className = "de"; de.textContent = "\u201C" + ex.de + "\u201D";
@@ -813,8 +849,9 @@
       }
       function renderAll() {
         SEQUENCE = DATA[currentLang];
-        entry = entryForDate(today);
+        entry = customEntry || entryForDate(today);
         setHero();
+        $("customBar").hidden = !customEntry;
         fitWord();
         renderForms();
         renderExamples();
@@ -826,13 +863,105 @@
           var lang = chip.getAttribute("data-lang");
           if (!DATA[lang] || lang === currentLang) { if (lang === currentLang) return; }
           currentLang = lang;
+          customEntry = null;
           chips.forEach(function (c) { c.setAttribute("aria-pressed", c.getAttribute("data-lang") === lang ? "true" : "false"); });
           renderAll();
+          renderMyWords();
         });
       });
       renderAll();
       window.addEventListener("resize", fitWord);
       if (document.fonts && document.fonts.ready) { document.fonts.ready.then(fitWord); }
+
+      /* ---------- My words (user-added, stored on this device) ---------- */
+      var MY_KEY = "dailyword-mywords-v1";
+      function loadMyWords() {
+        try { var raw = localStorage.getItem(MY_KEY); var parsed = raw ? JSON.parse(raw) : {}; if (parsed && typeof parsed === "object") return parsed; } catch (e) {}
+        return {};
+      }
+      function myList() { var store = loadMyWords(); return Array.isArray(store[currentLang]) ? store[currentLang] : []; }
+      function setMyList(list) { var store = loadMyWords(); store[currentLang] = list; try { localStorage.setItem(MY_KEY, JSON.stringify(store)); } catch (e) {} }
+      function customTest(item) {
+        var items = [];
+        if (item.ex) {
+          var idx = item.ex.toLowerCase().indexOf(item.w.toLowerCase());
+          if (idx !== -1) {
+            var matched = item.ex.substr(idx, item.w.length);
+            items.push({ pre: item.ex.slice(0, idx), post: item.ex.slice(idx + item.w.length), answer: matched, accept: [matched, item.w], hint: "Your word · " + item.g });
+          }
+        }
+        items.push({ pre: "Translate: \u201C" + item.g + "\u201D \u2192 ", post: "", answer: item.w, hint: "Your word in " + LANG_META[currentLang].name });
+        return items;
+      }
+      function viewMyWord(item) {
+        customEntry = { w: item.w, pos: "your word", ipa: "", en: item.g, ex: item.ex || "", exEn: item.exe || "", ex2: "", ex2En: "", test: customTest(item) };
+        renderAll();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+      function speakWord(text) {
+        if (!("speechSynthesis" in window)) { toast("Audio is not available in this browser."); return; }
+        try {
+          window.speechSynthesis.cancel();
+          var u = new SpeechSynthesisUtterance(text);
+          u.lang = LANG_META[currentLang].speech; u.rate = 0.85;
+          window.speechSynthesis.speak(u);
+        } catch (e) { toast("Audio could not play."); }
+      }
+      function renderMyWords() {
+        var box = $("myWordsList");
+        if (!box) return;
+        box.innerHTML = "";
+        var note = $("awLangNote");
+        if (note) note.textContent = "New words are saved under " + LANG_META[currentLang].name + ", on this device only.";
+        var list = myList();
+        if (!list.length) {
+          var empty = document.createElement("p"); empty.className = "mywords-empty";
+          empty.textContent = "No words yet. Add your first word above.";
+          box.appendChild(empty);
+          return;
+        }
+        list.forEach(function (item) {
+          var row = document.createElement("div"); row.className = "myword-row";
+          var main = document.createElement("button"); main.type = "button"; main.className = "myword-main-btn";
+          var wEl = document.createElement("span"); wEl.className = "myword-w"; wEl.textContent = item.w;
+          var gEl = document.createElement("span"); gEl.className = "myword-g"; gEl.textContent = item.g;
+          main.appendChild(wEl); main.appendChild(gEl);
+          main.addEventListener("click", function () { viewMyWord(item); });
+          var listen = document.createElement("button"); listen.type = "button"; listen.className = "myword-listen"; listen.textContent = "Listen";
+          listen.addEventListener("click", function () { speakWord(item.w); });
+          var del = document.createElement("button"); del.type = "button"; del.className = "myword-del"; del.textContent = "\u00D7";
+          del.setAttribute("aria-label", "Delete " + item.w);
+          del.addEventListener("click", function () {
+            var wasViewing = customEntry && customEntry.w === item.w;
+            setMyList(myList().filter(function (x) { return x.w !== item.w; }));
+            if (wasViewing) { customEntry = null; renderAll(); }
+            renderMyWords();
+            toast("Word deleted.");
+          });
+          row.appendChild(main); row.appendChild(listen); row.appendChild(del);
+          box.appendChild(row);
+        });
+      }
+      $("addWordForm").addEventListener("submit", function (ev) {
+        ev.preventDefault();
+        var w = $("awWord").value.trim();
+        var g = $("awMeaning").value.trim();
+        var ex = $("awExample").value.trim();
+        var exe = $("awExampleEn").value.trim();
+        if (!w || !g) { toast("Add a word and its meaning first."); return; }
+        var list = myList();
+        var found = -1;
+        for (var i = 0; i < list.length; i++) { if (list[i].w.toLowerCase() === w.toLowerCase()) { found = i; break; } }
+        var item = { w: w, g: g, ex: ex, exe: exe };
+        if (found !== -1) list[found] = item; else list.unshift(item);
+        setMyList(list);
+        $("awWord").value = ""; $("awMeaning").value = ""; $("awExample").value = ""; $("awExampleEn").value = "";
+        renderMyWords();
+        toast(found !== -1 ? "Word updated." : "Saved to your words.");
+        viewMyWord(item);
+      });
+      $("customBackBtn").addEventListener("click", function () { customEntry = null; renderAll(); });
+      renderMyWords();
 
       /* ---------- Daily reminder ---------- */
       var reminder = { on: false, time: "08:00", timer: null };
