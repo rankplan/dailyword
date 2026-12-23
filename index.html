@@ -571,6 +571,12 @@
           <button class="lang-chip" type="button" data-lang="es" aria-pressed="false">🇪🇸 Español</button>
           <button class="lang-chip" type="button" data-lang="fr" aria-pressed="false">🇫🇷 Français</button>
         </nav>
+          <p class="sub" style="margin-top:36px">Explanations</p>
+          <div class="lang-row" role="group" aria-label="Explanation language">
+            <button class="lang-chip expl-chip" type="button" data-expl="en" aria-pressed="true">English</button>
+            <button class="lang-chip expl-chip" type="button" data-expl="de" aria-pressed="false">Deutsch</button>
+          </div>
+          <p class="mywords-note" id="explNote">German explanations are available for English words.</p>
           <p class="sub" style="margin-top:36px">Add your own word</p>
           <p class="mywords-note" id="awLangNote"></p>
           <form id="addWordForm" autocomplete="off">
@@ -631,6 +637,7 @@
 
       var entry = entryForDate(today);
       var customEntry = null;
+      var explLang = "en";
       var $ = function (id) { return document.getElementById(id); };
 
       function setHero() {
@@ -642,6 +649,10 @@
         wordEl.classList.toggle("long", entry.w.length > 12);
         $("pronText").textContent = entry.ipa ? "/" + entry.ipa + "/" : "";
         $("meaningText").textContent = entry.en;
+        if (currentLang === "en" && explLang === "de" && !customEntry) {
+          var deTwin = DATA.de[dayIndex365];
+          if (deTwin) $("meaningText").textContent = displayWord(deTwin);
+        }
         var kindBits = [];
         kindBits.push(entry.pos);
         if (entry.g) kindBits.push(entry.g);
@@ -706,6 +717,17 @@
         var body = $("examplesBody");
         body.innerHTML = "";
         var list = entry.rich ? entry.examples : [{ de: entry.ex, en: entry.exEn }, { de: entry.ex2, en: entry.ex2En }];
+        if (currentLang === "en" && explLang === "de" && !customEntry) {
+          var idx365 = (((dayNumber(today) - START_DAY) % SEQUENCE.length) + SEQUENCE.length) % SEQUENCE.length;
+          var twin = DATA.de[idx365];
+          if (twin) {
+            if (entry.rich && twin.examples) {
+              list = entry.examples.map(function (ex, i) { return { de: ex.de, en: twin.examples[i] ? twin.examples[i].de : ex.en, ctx: ex.ctx }; });
+            } else if (!entry.rich && twin.ex) {
+              list = [{ de: entry.ex, en: twin.ex }, { de: entry.ex2, en: twin.ex2 }];
+            }
+          }
+        }
         list = list.filter(function (ex) { return ex && ex.de; });
         $("examplesSection").hidden = list.length === 0;
         list.forEach(function (ex) {
@@ -857,16 +879,32 @@
         renderExamples();
         renderTest();
       }
-      var chips = document.querySelectorAll(".lang-chip");
+      var chips = document.querySelectorAll(".lang-chip[data-lang]");
       chips.forEach(function (chip) {
         chip.addEventListener("click", function () {
           var lang = chip.getAttribute("data-lang");
-          if (!DATA[lang] || lang === currentLang) { if (lang === currentLang) return; }
+          if (!DATA[lang] || lang === currentLang) return;
           currentLang = lang;
           customEntry = null;
           chips.forEach(function (c) { c.setAttribute("aria-pressed", c.getAttribute("data-lang") === lang ? "true" : "false"); });
           renderAll();
           renderMyWords();
+        });
+      });
+      var explChips = document.querySelectorAll(".expl-chip");
+      explChips.forEach(function (chip) {
+        chip.addEventListener("click", function () {
+          var x = chip.getAttribute("data-expl");
+          if (x === explLang) return;
+          explLang = x;
+          explChips.forEach(function (c) { c.setAttribute("aria-pressed", c.getAttribute("data-expl") === x ? "true" : "false"); });
+          var note = $("explNote");
+          if (note) note.textContent = x === "de" ? "English words with German explanations." : "Explanations in English.";
+          if (x === "de" && currentLang !== "en") {
+            var enChip = document.querySelector('.lang-chip[data-lang="en"]');
+            if (enChip) { enChip.click(); return; }
+          }
+          renderAll();
         });
       });
       renderAll();
