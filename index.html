@@ -311,6 +311,7 @@
         color: var(--ink-soft); font-weight: 500; font-size: 0.95rem;
         display: inline-flex; align-items: center; touch-action: manipulation;
       }
+      .lang-chip[aria-pressed="true"]::before { content: "\2713  "; font-weight: 700; }
       .lang-chip[aria-pressed="true"] {
         background: var(--accent-deep); border-color: var(--accent-deep); color: var(--surface); font-weight: 600;
       }
@@ -338,9 +339,9 @@
       .install-card {
         background: var(--surface);
         border: 1px solid var(--line);
-        border-radius: 20px;
+        border-radius: 16px;
         box-shadow: var(--shadow);
-        padding: 16px 18px;
+        padding: 10px 14px;
         position: relative;
       }
       .install-head {
@@ -462,13 +463,27 @@
 
 
       <main>
+        <div id="customBar" hidden>
+          <span>Viewing your own word</span>
+          <button class="text-btn" id="customBackBtn" type="button">Back to today's word</button>
+        </div>
+        <section class="hero rise">
+          <h1 class="word" id="wordText"></h1>
+          <div class="pron" id="pronText"></div>
+          <p class="meaning" id="meaningText"></p>
+          <p class="kindline" id="kindText"></p>
+          <button class="listen" id="speakBtn" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+            Listen
+          </button>
+        </section>
         <section id="installSection" hidden aria-label="Install the app">
           <div class="install-card">
             <div class="install-head">
               <img class="install-icon" src="./dailyword-logo-192.png" alt="" width="52" height="52" />
               <div class="install-head-text">
                 <p class="install-title">Install DailyWord</p>
-                <p class="install-sub" id="installIntro">One tap, and the word of the day sits on your home screen.</p>
+                <p class="install-sub" id="installIntro">Get the daily word on your home screen.</p>
               </div>
               <button class="install-dismiss" id="installDismiss" type="button" aria-label="Dismiss install instructions">×</button>
             </div>
@@ -504,20 +519,6 @@
 
             <p class="install-note" id="installNote" hidden>Open this page in Safari to install on iPhone and iPad.</p>
           </div>
-        </section>
-        <div id="customBar" hidden>
-          <span>Viewing your own word</span>
-          <button class="text-btn" id="customBackBtn" type="button">Back to today's word</button>
-        </div>
-        <section class="hero rise">
-          <h1 class="word" id="wordText"></h1>
-          <div class="pron" id="pronText"></div>
-          <p class="meaning" id="meaningText"></p>
-          <p class="kindline" id="kindText"></p>
-          <button class="listen" id="speakBtn" type="button">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
-            Listen
-          </button>
         </section>
 
         <section class="block rise" id="formsSection">
@@ -578,14 +579,17 @@
           </div>
           <p class="mywords-note" id="explNote">German explanations are available for English words.</p>
           <p class="sub" style="margin-top:36px">Add your own word</p>
-          <p class="mywords-note" id="awLangNote"></p>
           <form id="addWordForm" autocomplete="off">
             <div class="field"><label for="awWord">Word</label><input id="awWord" type="text" placeholder="e.g. der Welpe" /></div>
             <div class="field"><label for="awMeaning">Meaning (in English)</label><input id="awMeaning" type="text" placeholder="e.g. the puppy" /></div>
-            <div class="field"><label for="awExample">Example sentence (optional)</label><input id="awExample" type="text" placeholder="A sentence using the word" /></div>
-            <div class="field"><label for="awExampleEn">Example in English (optional)</label><input id="awExampleEn" type="text" placeholder="Translation of the example" /></div>
+            <button class="text-btn" id="awExampleToggle" type="button" style="margin-top:16px">Add an example (optional)</button>
+            <div id="awExampleFields" hidden>
+            <div class="field"><label for="awExample">Example sentence (optional)</label><input id="awExample" type="text" placeholder="e.g. Der Welpe spielt im Garten." /></div>
+            <div class="field"><label for="awExampleEn">Example in English (optional)</label><input id="awExampleEn" type="text" placeholder="e.g. The puppy plays in the garden." /></div>
+            </div>
             <button class="save-btn" id="awSave" type="submit">Save word</button>
           </form>
+          <p class="mywords-note" id="awLangNote"></p>
           <p class="sub" style="margin-top:36px">My words</p>
           <div id="myWordsList"></div>
         </section>
@@ -643,7 +647,7 @@
       function setHero() {
         var dayIndex365 = (((dayNumber(today) - START_DAY) % SEQUENCE.length) + SEQUENCE.length) % SEQUENCE.length;
         if (customEntry) { $("dateLine").textContent = "Your word · " + LANG_META[currentLang].name; }
-        else { $("dateLine").textContent = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long" }).format(today) + " · Day " + (dayIndex365 + 1) + " of 365"; }
+        else { $("dateLine").textContent = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short" }).format(today) + " · Day " + (dayIndex365 + 1); }
         var wordEl = $("wordText");
         wordEl.textContent = entry.w;
         wordEl.classList.toggle("long", entry.w.length > 12);
@@ -656,7 +660,7 @@
         var kindBits = [];
         kindBits.push(entry.pos);
         if (entry.g) kindBits.push(entry.g);
-        else if (entry.a && currentLang === "de") kindBits.push({ der: "masculine", die: "feminine", das: "neuter" }[entry.a]);
+        else if (entry.a && currentLang === "de") { var gWord = { der: "masculine", die: "feminine", das: "neuter" }[entry.a]; if (gWord && (entry.pos || "").indexOf(gWord) === -1) kindBits.push(gWord); }
         if (entry.cat) kindBits.push(entry.cat);
         $("kindText").textContent = kindBits.join(" · ");
       }
@@ -766,6 +770,13 @@
         var hint = document.createElement("div"); hint.className = "hint"; hint.textContent = cfg.hint;
         var feedback = document.createElement("div"); feedback.className = "feedback";
         wrap.appendChild(sentence); wrap.appendChild(hint); wrap.appendChild(feedback);
+        if (cfg.hint && cfg.hint.indexOf("Write the word you hear") === 0) {
+          var hearBtn = document.createElement("button");
+          hearBtn.type = "button"; hearBtn.className = "text-btn"; hearBtn.textContent = "Listen to the word";
+          hearBtn.style.marginTop = "8px";
+          hearBtn.addEventListener("click", function () { speakWord(displayWord(entry)); });
+          wrap.appendChild(hearBtn);
+        }
 
         var accepted = (cfg.accept || [cfg.answer]).map(normalise);
         input.addEventListener("input", function () {
@@ -803,6 +814,8 @@
         var body = $("testBody");
         body.innerHTML = "";
         var items = entry.test || [];
+        var hasDictation = items.some(function (c) { return c.hint && c.hint.indexOf("Write the word you hear") === 0; });
+        if (hasDictation) items = items.filter(function (c) { return !(c.hint && c.hint.indexOf("How do you spell") === 0); });
         testState.correct = 0; testState.solved = {};
         testState.total = items.length;
         items.forEach(function (cfg, i) { body.appendChild(buildTestItem(cfg, i)); });
@@ -980,6 +993,12 @@
           box.appendChild(row);
         });
       }
+      $("awExampleToggle").addEventListener("click", function () {
+        var box = $("awExampleFields");
+        var open = box.hidden;
+        box.hidden = !open;
+        $("awExampleToggle").textContent = open ? "Hide the example fields" : "Add an example (optional)";
+      });
       $("addWordForm").addEventListener("submit", function (ev) {
         ev.preventDefault();
         var w = $("awWord").value.trim();
@@ -1070,6 +1089,7 @@
         var section = $("installSection");
         if (!section) return;
         var dismissed = false;
+        try { dismissed = localStorage.getItem("dailyword-install-dismissed") === "1"; } catch (e) {}
         var deferredPrompt = null;
 
         function isInstalled() {
@@ -1137,6 +1157,8 @@
 
         window.addEventListener("appinstalled", function () {
           deferredPrompt = null;
+          dismissed = true;
+          try { localStorage.setItem("dailyword-install-dismissed", "1"); } catch (e) {}
           section.hidden = true;
           toast("DailyWord installed. Find it on your home screen.");
         });
@@ -1149,6 +1171,7 @@
 
         $("installDismiss").addEventListener("click", function () {
           dismissed = true;
+          try { localStorage.setItem("dailyword-install-dismissed", "1"); } catch (e) {}
           section.hidden = true;
         });
 
